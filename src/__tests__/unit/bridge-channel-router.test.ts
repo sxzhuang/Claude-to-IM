@@ -42,10 +42,10 @@ function createMockStore(): BridgeStore & { bindings: Map<string, ChannelBinding
         channelType: data.channelType,
         chatId: data.chatId,
         codepilotSessionId: data.codepilotSessionId,
-        sdkSessionId: '',
+        sdkSessionId: data.sdkSessionId ?? '',
         workingDirectory: data.workingDirectory,
         model: data.model,
-        mode: 'code',
+        mode: (data.mode as ChannelBinding['mode'] | undefined) ?? 'code',
         active: true,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -182,6 +182,26 @@ describe('channel-router', () => {
     );
     assert.ok(binding);
     assert.equal(binding!.codepilotSessionId, session.id);
+  });
+
+  it('bindToSdkSession() creates a fresh bridge session with the provided sdkSessionId', () => {
+    const first = router.createBinding({ channelType: 'telegram', chatId: '789' }, '/project');
+    router.updateBinding(first.id, {
+      sdkSessionId: 'old-codex-session',
+      model: 'gpt-test',
+      mode: 'plan',
+    });
+
+    const binding = router.bindToSdkSession(
+      { channelType: 'telegram', chatId: '789' },
+      '019db620-026b-7a30-82cc-f86380981917',
+    );
+
+    assert.notEqual(binding.codepilotSessionId, first.codepilotSessionId);
+    assert.equal(binding.sdkSessionId, '019db620-026b-7a30-82cc-f86380981917');
+    assert.equal(binding.workingDirectory, '/project');
+    assert.equal(binding.model, 'gpt-test');
+    assert.equal(binding.mode, 'plan');
   });
 
   it('listBindings() filters by channel type', () => {

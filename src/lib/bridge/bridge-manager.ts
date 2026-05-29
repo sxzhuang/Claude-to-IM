@@ -820,6 +820,7 @@ async function handleCommand(
         '<b>Commands:</b>',
         '/new [path] - Start new session',
         '/bind &lt;session_id&gt; - Bind to existing session',
+        '/codex &lt;session_id&gt; - Resume existing Codex session',
         '/cwd /path - Change working directory',
         '/mode plan|code|ask - Change mode',
         '/status - Show current status',
@@ -869,6 +870,36 @@ async function handleCommand(
       } else {
         response = 'Session not found.';
       }
+      break;
+    }
+
+    case '/codex': {
+      if (!args) {
+        response = 'Usage: /codex &lt;session_id&gt;';
+        break;
+      }
+      if (!validateSessionId(args)) {
+        response = 'Invalid Codex session ID format. Expected a 32-64 character hex/UUID string.';
+        break;
+      }
+
+      const existingBinding = store.getChannelBinding(adapter.channelType, msg.address.chatId);
+      if (existingBinding) {
+        const st = getState();
+        const oldTask = st.activeTasks.get(existingBinding.codepilotSessionId);
+        if (oldTask) {
+          oldTask.abort();
+          st.activeTasks.delete(existingBinding.codepilotSessionId);
+        }
+      }
+
+      const binding = router.bindToSdkSession(msg.address, args.trim());
+      response = [
+        'Codex session connected.',
+        `Codex: <code>${args.trim().slice(0, 8)}...</code>`,
+        `Bridge session: <code>${binding.codepilotSessionId.slice(0, 8)}...</code>`,
+        `CWD: <code>${escapeHtml(binding.workingDirectory || '~')}</code>`,
+      ].join('\n');
       break;
     }
 
@@ -967,6 +998,7 @@ async function handleCommand(
         '',
         '/new [path] - Start new session',
         '/bind &lt;session_id&gt; - Bind to existing session',
+        '/codex &lt;session_id&gt; - Resume existing Codex session',
         '/cwd /path - Change working directory',
         '/mode plan|code|ask - Change mode',
         '/status - Show current status',

@@ -65,6 +65,55 @@ export function createBinding(
 }
 
 /**
+ * Bind an IM chat to an existing SDK/native runtime session.
+ *
+ * This intentionally creates a fresh CodePilot session before storing the
+ * sdkSessionId. Runtime providers may cache native session IDs in memory by
+ * CodePilot session ID, so reusing the current CodePilot session can keep an
+ * older native thread alive for one more turn.
+ */
+export function bindToSdkSession(
+  address: ChannelAddress,
+  sdkSessionId: string,
+): ChannelBinding {
+  const { store } = getBridgeContext();
+  const existing = store.getChannelBinding(address.channelType, address.chatId);
+
+  const workingDirectory = existing?.workingDirectory
+    || store.getSetting('bridge_default_work_dir')
+    || process.env.HOME
+    || '';
+  const model = existing?.model
+    || store.getSetting('bridge_default_model')
+    || '';
+  const mode = existing?.mode || 'code';
+  const defaultProviderId = store.getSetting('bridge_default_provider_id') || '';
+
+  const displayName = address.displayName || address.chatId;
+  const session = store.createSession(
+    `Bridge: ${displayName}`,
+    model,
+    undefined,
+    workingDirectory,
+    mode,
+  );
+
+  if (defaultProviderId) {
+    store.updateSessionProviderId(session.id, defaultProviderId);
+  }
+
+  return store.upsertChannelBinding({
+    channelType: address.channelType,
+    chatId: address.chatId,
+    codepilotSessionId: session.id,
+    sdkSessionId,
+    workingDirectory,
+    model,
+    mode,
+  });
+}
+
+/**
  * Bind an IM chat to an existing CodePilot session.
  */
 export function bindToSession(

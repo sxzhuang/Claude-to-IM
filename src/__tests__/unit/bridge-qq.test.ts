@@ -7,7 +7,7 @@
  * - Permission-broker QQ text permissions (no buttons, /perm commands)
  * - QQAdapter: validateConfig, isAuthorized, send
  * - qq-api: nextMsgSeq auto-increment
- * - bridge-manager: hasError clears sdkSessionId logic
+ * - bridge-manager: hasError preserves sdkSessionId binding logic
  */
 
 import { describe, it, beforeEach, afterEach } from 'node:test';
@@ -919,16 +919,16 @@ describe('bridge-manager - computeSdkSessionUpdate', () => {
     assert.equal(result, 'new-sdk-123');
   });
 
-  it('clears sdkSessionId on error even when sdkSessionId is present', async () => {
+  it('preserves the existing binding on error even when a result ID is present', async () => {
     const { computeSdkSessionUpdate } = await import('../../lib/bridge/bridge-manager');
     const result = computeSdkSessionUpdate('new-sdk-123', true);
-    assert.equal(result, '', 'Error with SDK ID: should clear');
+    assert.equal(result, null, 'Error with SDK ID: should not update');
   });
 
-  it('clears sdkSessionId on error even without sdkSessionId', async () => {
+  it('preserves the existing binding on error without a result ID', async () => {
     const { computeSdkSessionUpdate } = await import('../../lib/bridge/bridge-manager');
     const result = computeSdkSessionUpdate(null, true);
-    assert.equal(result, '', 'Error without SDK ID: should clear');
+    assert.equal(result, null, 'Error without SDK ID: should not update');
   });
 
   it('returns null (no update) when no error and no sdkSessionId', async () => {

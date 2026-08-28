@@ -737,9 +737,9 @@ async function handleMessage(
       await deliver(adapter, errorResponse);
     }
 
-    // Persist the actual SDK session ID for future resume.
-    // If the result has an error and no session ID was captured, clear the
-    // stale ID so the next message starts fresh instead of retrying a broken resume.
+    // Persist the actual SDK session ID for future resume. On error, preserve
+    // the existing binding: an explicit runtime session must never silently
+    // turn into a fresh session on the next message.
     if (binding.id) {
       try {
         const update = computeSdkSessionUpdate(result.sdkSessionId, result.hasError);
@@ -895,7 +895,7 @@ async function handleCommand(
 
       const binding = router.bindToSdkSession(msg.address, args.trim());
       response = [
-        'Codex session connected.',
+        'Codex session binding configured.',
         `Codex: <code>${args.trim().slice(0, 8)}...</code>`,
         `Bridge session: <code>${binding.codepilotSessionId.slice(0, 8)}...</code>`,
         `CWD: <code>${escapeHtml(binding.workingDirectory || '~')}</code>`,
@@ -1032,7 +1032,7 @@ async function handleCommand(
  *
  * Rules:
  * - If result has sdkSessionId AND no error → save the new ID
- * - If result has error (regardless of sdkSessionId) → clear to empty string
+ * - If result has error → preserve the existing binding (no update)
  * - Otherwise → no update needed
  */
 export function computeSdkSessionUpdate(
@@ -1042,9 +1042,7 @@ export function computeSdkSessionUpdate(
   if (sdkSessionId && !hasError) {
     return sdkSessionId;
   }
-  if (hasError) {
-    return '';
-  }
+  if (hasError) return null;
   return null;
 }
 

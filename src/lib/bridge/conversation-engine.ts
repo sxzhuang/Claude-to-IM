@@ -169,6 +169,8 @@ export async function processMessage(
       sessionId,
       sdkSessionId: binding.sdkSessionId || undefined,
       model: effectiveModel,
+      modelOverride: binding.modelOverride ?? false,
+      reasoningEffort: binding.reasoningEffort || undefined,
       systemPrompt: session?.system_prompt || undefined,
       workingDirectory: binding.workingDirectory || session?.working_directory || undefined,
       abortController,

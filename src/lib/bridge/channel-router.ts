@@ -60,6 +60,8 @@ export function createBinding(
     sdkSessionId: '',
     workingDirectory: defaultCwd,
     model: defaultModel,
+    modelOverride: false,
+    reasoningEffort: '',
     mode: 'code',
   });
 }
@@ -87,6 +89,8 @@ export function bindToSdkSession(
     || store.getSetting('bridge_default_model')
     || '';
   const mode = existing?.mode || 'code';
+  const modelOverride = existing?.modelOverride ?? false;
+  const reasoningEffort = existing?.reasoningEffort ?? '';
   const defaultProviderId = store.getSetting('bridge_default_provider_id') || '';
 
   const displayName = address.displayName || address.chatId;
@@ -101,6 +105,7 @@ export function bindToSdkSession(
   if (defaultProviderId) {
     store.updateSessionProviderId(session.id, defaultProviderId);
   }
+  store.updateSessionModel(session.id, model, reasoningEffort, modelOverride);
 
   return store.upsertChannelBinding({
     channelType: address.channelType,
@@ -109,6 +114,8 @@ export function bindToSdkSession(
     sdkSessionId,
     workingDirectory,
     model,
+    modelOverride,
+    reasoningEffort,
     mode,
   });
 }
@@ -130,6 +137,8 @@ export function bindToSession(
     codepilotSessionId,
     workingDirectory: session.working_directory,
     model: session.model,
+    modelOverride: session.modelOverride ?? false,
+    reasoningEffort: session.reasoningEffort ?? '',
   });
 }
 
@@ -138,7 +147,7 @@ export function bindToSession(
  */
 export function updateBinding(
   id: string,
-  updates: Partial<Pick<ChannelBinding, 'sdkSessionId' | 'workingDirectory' | 'model' | 'mode' | 'active'>>,
+  updates: Partial<Pick<ChannelBinding, 'sdkSessionId' | 'workingDirectory' | 'model' | 'modelOverride' | 'reasoningEffort' | 'mode' | 'active'>>,
 ): void {
   getBridgeContext().store.updateChannelBinding(id, updates);
 }

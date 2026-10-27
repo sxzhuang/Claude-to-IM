@@ -12,6 +12,7 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { initBridgeContext } from '../../lib/bridge/context';
 import type { BridgeStore, LifecycleHooks } from '../../lib/bridge/host';
+import type { ChannelBinding, OutboundMessage } from '../../lib/bridge/types';
 
 // ── Test the session lock mechanism directly ────────────────
 // We test the processWithSessionLock pattern by extracting its logic.
@@ -130,6 +131,69 @@ describe('bridge-manager lifecycle', () => {
     const status = getStatus();
     assert.equal(status.running, false);
     assert.equal(status.adapters.length, 0);
+  });
+});
+
+describe('bridge-manager /model command', () => {
+  beforeEach(() => {
+    delete (globalThis as Record<string, unknown>)['__bridge_manager__'];
+    delete (globalThis as Record<string, unknown>)['__bridge_context__'];
+  });
+
+  it('persists model and reasoning effort for the current binding', async () => {
+    const binding: ChannelBinding = {
+      id: 'binding-1',
+      channelType: 'feishu',
+      chatId: 'chat-1',
+      codepilotSessionId: 'session-1',
+      sdkSessionId: 'codex-thread-1',
+      workingDirectory: '/tmp',
+      model: '',
+      mode: 'code',
+      active: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const session = { id: 'session-1', working_directory: '/tmp', model: '' };
+    const store = createMinimalStore();
+    store.getChannelBinding = () => binding;
+    store.getSession = () => session;
+    store.updateChannelBinding = (_id, updates) => Object.assign(binding, updates);
+    store.updateSessionModel = (_id, model, reasoningEffort, modelOverride) => {
+      Object.assign(session, { model, reasoningEffort, modelOverride });
+    };
+
+    initBridgeContext({
+      store,
+      llm: { streamChat: () => new ReadableStream() },
+      permissions: { resolvePendingPermission: () => false },
+      lifecycle: {},
+    });
+
+    const sent: OutboundMessage[] = [];
+    const adapter = {
+      channelType: 'feishu',
+      isAuthorized: () => true,
+      send: async (message: OutboundMessage) => {
+        sent.push(message);
+        return { ok: true, messageId: 'reply-1' };
+      },
+    } as any;
+    const { _testOnly } = await import('../../lib/bridge/bridge-manager');
+
+    await _testOnly.handleMessage(adapter, {
+      messageId: 'msg-1',
+      address: { channelType: 'feishu', chatId: 'chat-1', userId: 'user-1' },
+      text: '/model gpt-5.6-sol medium',
+      timestamp: Date.now(),
+    });
+
+    assert.equal(binding.model, 'gpt-5.6-sol');
+    assert.equal(binding.modelOverride, true);
+    assert.equal(binding.reasoningEffort, 'medium');
+    assert.equal((session as any).reasoningEffort, 'medium');
+    assert.match(sent[0].text, /gpt-5\.6-sol/);
+    assert.match(sent[0].text, /medium/);
   });
 });
 

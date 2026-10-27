@@ -26,6 +26,8 @@ import {
   isDangerousInput,
   sanitizeInput,
   validateMode,
+  validateModelName,
+  validateReasoningEffort,
 } from './security/validators.js';
 
 const GLOBAL_KEY = '__bridge_manager__';
@@ -823,6 +825,7 @@ async function handleCommand(
         '/codex &lt;session_id&gt; - Resume existing Codex session',
         '/cwd /path - Change working directory',
         '/mode plan|code|ask - Change mode',
+        '/model [name] [effort] - Show or change model',
         '/status - Show current status',
         '/sessions - List recent sessions',
         '/stop - Stop current session',
@@ -930,8 +933,89 @@ async function handleCommand(
       break;
     }
 
+    case '/model': {
+      const binding = router.resolve(msg.address);
+      const modelParts = args.split(/\s+/).filter(Boolean);
+
+      if (modelParts.length === 0) {
+        response = [
+          '<b>Model Settings</b>',
+          '',
+          `Model: <code>${escapeHtml(binding.model || 'default')}</code>`,
+          `Reasoning: <code>${binding.reasoningEffort || 'default'}</code>`,
+        ].join('\n');
+        break;
+      }
+
+      if (modelParts.length > 2) {
+        response = 'Usage: /model &lt;name&gt; [minimal|low|medium|high|xhigh|max|ultra|persistent] or /model default';
+        break;
+      }
+
+      const requestedModel = modelParts[0];
+      const requestedEffort = modelParts[1]?.toLowerCase();
+
+      if (requestedModel.toLowerCase() === 'default') {
+        if (requestedEffort) {
+          response = 'Usage: /model default';
+          break;
+        }
+        router.updateBinding(binding.id, {
+          model: '',
+          modelOverride: false,
+          reasoningEffort: '',
+        });
+        store.updateSessionModel(binding.codepilotSessionId, '', '', false);
+        response = 'Model settings reset to Codex defaults. This takes effect on the next message.';
+        break;
+      }
+
+      if (!validateModelName(requestedModel)) {
+        response = 'Invalid model name. Use letters, numbers, dots, colons, slashes, underscores, or hyphens.';
+        break;
+      }
+      if (requestedEffort && !validateReasoningEffort(requestedEffort)) {
+        response = 'Invalid reasoning effort. Use minimal, low, medium, high, xhigh, max, ultra, or persistent.';
+        break;
+      }
+
+      const reasoningEffort = requestedEffort && validateReasoningEffort(requestedEffort)
+        ? requestedEffort
+        : binding.reasoningEffort || '';
+      router.updateBinding(binding.id, {
+        model: requestedModel,
+        modelOverride: true,
+        reasoningEffort,
+      });
+      store.updateSessionModel(
+        binding.codepilotSessionId,
+        requestedModel,
+        reasoningEffort,
+        true,
+      );
+      response = [
+        'Model settings updated. This takes effect on the next message.',
+        `Model: <code>${escapeHtml(requestedModel)}</code>`,
+        `Reasoning: <code>${reasoningEffort || 'default'}</code>`,
+      ].join('\n');
+      break;
+    }
+
     case '/status': {
       const binding = router.resolve(msg.address);
+      let contextLine = 'Context Left: <code>unavailable</code>';
+      const getContextStatus = getBridgeContext().llm.getContextStatus;
+      if (getContextStatus && binding.sdkSessionId) {
+        try {
+          const context = await getContextStatus({
+            sessionId: binding.codepilotSessionId,
+            sdkSessionId: binding.sdkSessionId,
+          });
+          if (context) contextLine = `Context Left: <code>${context.contextLeftPercent.toFixed(1)}%</code>`;
+        } catch (err) {
+          console.warn('[bridge-manager] Context status unavailable:', err instanceof Error ? err.message : err);
+        }
+      }
       response = [
         '<b>Bridge Status</b>',
         '',
@@ -939,6 +1023,8 @@ async function handleCommand(
         `CWD: <code>${escapeHtml(binding.workingDirectory || '~')}</code>`,
         `Mode: <b>${binding.mode}</b>`,
         `Model: <code>${binding.model || 'default'}</code>`,
+        `Reasoning: <code>${binding.reasoningEffort || 'default'}</code>`,
+        contextLine,
       ].join('\n');
       break;
     }
@@ -1001,6 +1087,7 @@ async function handleCommand(
         '/codex &lt;session_id&gt; - Resume existing Codex session',
         '/cwd /path - Change working directory',
         '/mode plan|code|ask - Change mode',
+        '/model [name] [effort] - Show or change model',
         '/status - Show current status',
         '/sessions - List recent sessions',
         '/stop - Stop current session',

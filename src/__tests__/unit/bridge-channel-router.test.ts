@@ -45,6 +45,8 @@ function createMockStore(): BridgeStore & { bindings: Map<string, ChannelBinding
         sdkSessionId: data.sdkSessionId ?? '',
         workingDirectory: data.workingDirectory,
         model: data.model,
+        modelOverride: data.modelOverride ?? false,
+        reasoningEffort: data.reasoningEffort ?? '',
         mode: (data.mode as ChannelBinding['mode'] | undefined) ?? 'code',
         active: true,
         createdAt: new Date().toISOString(),
@@ -189,6 +191,8 @@ describe('channel-router', () => {
     router.updateBinding(first.id, {
       sdkSessionId: 'old-codex-session',
       model: 'gpt-test',
+      modelOverride: true,
+      reasoningEffort: 'medium',
       mode: 'plan',
     });
 
@@ -201,6 +205,8 @@ describe('channel-router', () => {
     assert.equal(binding.sdkSessionId, '019db620-026b-7a30-82cc-f86380981917');
     assert.equal(binding.workingDirectory, '/project');
     assert.equal(binding.model, 'gpt-test');
+    assert.equal(binding.modelOverride, true);
+    assert.equal(binding.reasoningEffort, 'medium');
     assert.equal(binding.mode, 'plan');
   });
 

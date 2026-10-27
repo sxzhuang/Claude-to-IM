@@ -86,6 +86,16 @@ export interface SendResult {
 
 // ── Bindings ───────────────────────────────────────────────────
 
+export type ModelReasoningEffort =
+  | 'minimal'
+  | 'low'
+  | 'medium'
+  | 'high'
+  | 'xhigh'
+  | 'max'
+  | 'ultra'
+  | 'persistent';
+
 /** Links an IM chat to a CodePilot session */
 export interface ChannelBinding {
   id: string;
@@ -99,6 +109,10 @@ export interface ChannelBinding {
   workingDirectory: string;
   /** Model override for this binding */
   model: string;
+  /** Whether model was explicitly selected for this binding */
+  modelOverride?: boolean;
+  /** Codex reasoning effort override for this binding */
+  reasoningEffort?: ModelReasoningEffort | '';
   /** Chat mode */
   mode: 'code' | 'plan' | 'ask';
   /** Whether this binding is currently active */

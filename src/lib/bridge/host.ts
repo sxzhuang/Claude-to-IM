@@ -6,7 +6,7 @@
  * interfaces to use the bridge.
  */
 
-import type { ChannelBinding, ChannelType } from './types.js';
+import type { ChannelBinding, ChannelType, ModelReasoningEffort } from './types.js';
 
 // ── Bridge-local types (replacing @/types imports) ────────────
 
@@ -70,6 +70,8 @@ export interface BridgeSession {
   id: string;
   working_directory: string;
   model: string;
+  modelOverride?: boolean;
+  reasoningEffort?: ModelReasoningEffort | '';
   system_prompt?: string;
   provider_id?: string;
 }
@@ -133,6 +135,8 @@ export interface UpsertChannelBindingInput {
   sdkSessionId?: string;
   workingDirectory: string;
   model: string;
+  modelOverride?: boolean;
+  reasoningEffort?: ModelReasoningEffort | '';
   mode?: string;
 }
 
@@ -173,7 +177,12 @@ export interface BridgeStore {
 
   // ── SDK session ──
   updateSdkSessionId(sessionId: string, sdkSessionId: string): void;
-  updateSessionModel(sessionId: string, model: string): void;
+  updateSessionModel(
+    sessionId: string,
+    model: string,
+    reasoningEffort?: ModelReasoningEffort | '',
+    modelOverride?: boolean,
+  ): void;
   syncSdkTasks(sessionId: string, todos: unknown): void;
 
   // ── Provider ──
@@ -207,6 +216,8 @@ export interface StreamChatParams {
   sessionId: string;
   sdkSessionId?: string;
   model?: string;
+  modelOverride?: boolean;
+  reasoningEffort?: ModelReasoningEffort | '';
   systemPrompt?: string;
   workingDirectory?: string;
   abortController?: AbortController;
@@ -223,6 +234,13 @@ export interface LLMProvider {
    * Returns a ReadableStream of SSE-formatted strings.
    */
   streamChat(params: StreamChatParams): ReadableStream<string>;
+
+  /** Read the latest native context-window usage, when supported by the runtime. */
+  getContextStatus?(params: { sessionId: string; sdkSessionId?: string }): Promise<{
+    contextLeftPercent: number;
+    tokensUsed: number;
+    modelContextWindow: number;
+  } | null>;
 }
 
 // ── Host Interface: Permission Gateway ───────────────────────

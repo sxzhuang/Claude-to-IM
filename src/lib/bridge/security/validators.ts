@@ -13,6 +13,17 @@ const MAX_INPUT_LENGTH = 32_000; // Claude's effective context limit
 const MAX_PATH_LENGTH = 1024;
 const SESSION_ID_PATTERN = /^[0-9a-f-]{32,64}$/i;
 const VALID_MODES = ['plan', 'code', 'ask'] as const;
+const VALID_REASONING_EFFORTS = [
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+  'ultra',
+  'persistent',
+] as const;
+const MODEL_NAME_PATTERN = /^[a-z0-9][a-z0-9._:/-]{0,127}$/i;
 
 /**
  * Patterns that indicate shell injection or dangerous input.
@@ -124,4 +135,16 @@ export function sanitizeInput(
  */
 export function validateMode(mode: string): mode is 'plan' | 'code' | 'ask' {
   return VALID_MODES.includes(mode as typeof VALID_MODES[number]);
+}
+
+/** Validate a model identifier before persisting a /model command. */
+export function validateModelName(model: string): boolean {
+  return MODEL_NAME_PATTERN.test(model);
+}
+
+/** Validate a Codex reasoning-effort override. */
+export function validateReasoningEffort(
+  effort: string,
+): effort is typeof VALID_REASONING_EFFORTS[number] {
+  return VALID_REASONING_EFFORTS.includes(effort as typeof VALID_REASONING_EFFORTS[number]);
 }

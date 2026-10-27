@@ -139,11 +139,17 @@ export class FeishuAdapter extends BaseChannelAdapter {
       ? lark.Domain.Lark
       : lark.Domain.Feishu;
 
+    // Feishu API traffic must be direct even when the daemon inherits the
+    // AI proxy environment. Keep the SDK's interceptors (including response
+    // unwrapping); both REST and WebSocket bootstrap use this HTTP instance.
+    lark.defaultHttpInstance.defaults.proxy = false;
+
     // Create REST client
     this.restClient = new lark.Client({
       appId,
       appSecret,
       domain,
+      httpInstance: lark.defaultHttpInstance,
     });
 
     // Resolve bot identity for @mention detection
@@ -166,6 +172,7 @@ export class FeishuAdapter extends BaseChannelAdapter {
       appId,
       appSecret,
       domain,
+      httpInstance: lark.defaultHttpInstance,
     });
 
     // Monkey-patch WSClient.handleEventData to support card action events (type: "card").
